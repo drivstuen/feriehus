@@ -2,23 +2,49 @@ package handler
 
 import (
 	"fmt"
+	"io/fs"
+	"net/http"
 	"os"
 	"time"
 
+	readcfg "github.com/Sigdriv/go-pkg/readCfg"
+	"github.com/drivstuen/feriehus/utils"
 	"github.com/gin-gonic/gin"
-	"github.com/go-playground/validator"
+
 	"github.com/sirupsen/logrus"
 	"gopkg.in/yaml.v3"
 )
 
 type Handler struct {
 	Config    Config `yaml:",inline"`
-	Validator *validator.Validate
+	Validator utils.Validator
 }
 
 type Config struct {
 	Port string `yaml:"port" validate:"required"`
 }
+
+// func CreateHandler() (srv Handler) {
+// 	data, err := os.ReadFile("./cfg/cfg.yml")
+// 	if err != nil {
+// 		logrus.Fatalf("Failed reading config file >> %v", err)
+// 	}
+
+// 	err = yaml.Unmarshal(data, &srv)
+// 	if err != nil {
+// 		logrus.Fatalf("Failed parsing config file >> %v", err)
+// 	}
+
+// 	srv.resolveFileReferences(&srv)
+
+// 	srv.Validator = validator.New()
+// 	err = srv.Validator.Struct(srv.Config)
+// 	if err != nil {
+// 		logrus.Fatalf("Config validation failed >> %v", err)
+// 	}
+
+// 	return srv
+// }
 
 func CreateHandler() (srv Handler) {
 	data, err := os.ReadFile("./cfg/cfg.yml")
@@ -28,21 +54,20 @@ func CreateHandler() (srv Handler) {
 
 	err = yaml.Unmarshal(data, &srv)
 	if err != nil {
-		logrus.Fatalf("Failed parsing config file >> %v", err)
+		logrus.Fatalf("Failed unmarshalling config file >> %v", err)
 	}
 
-	srv.resolveFileReferences(&srv)
+	readcfg.ResolveFileReferences(&srv)
 
-	srv.Validator = validator.New()
-	err = srv.Validator.Struct(srv.Config)
+	err = srv.Validator.VerifyStruct(&srv)
 	if err != nil {
 		logrus.Fatalf("Config validation failed >> %v", err)
 	}
 
-	return srv
+	return
 }
 
-func (srv *Handler) CreateGinGroup() {
+func (srv *Handler) CreateGinGroup(templateFS fs.FS) {
 	router := gin.New()
 
 	apiRouter := router.Group("/api")
@@ -61,14 +86,18 @@ func (srv *Handler) CreateGinGroup() {
 		}).Info("Request handled")
 	})
 
-	router.GET("/", func(ctx *gin.Context) {
-		ctx.Redirect(301, "/template")
-	})
-	router.Static("/template", "./template")
-	router.Static("/images", "./data/images")
+	templateFiles, err := fs.Sub(templateFS, "template")
+	if err != nil {
+		logrus.Fatalf("Failed to create sub filesystem for templates >> %v", err)
+	}
 
-	runner := fmt.Sprintf("localhost:%s", srv.Config.Port)
-	router.Run(runner)
+	router.GET("/", func(ctx *gin.Context) {
+		ctx.Redirect(http.StatusMovedPermanently, "/template/properties.html")
+	})
+	router.StaticFS("/template", http.FS(templateFiles))
+	router.Static("/images", "./data/images") // see the images options below
+
+	router.Run(fmt.Sprintf(":%s", srv.Config.Port))
 }
 
 func (*Handler) getLog(c *gin.Context) *logrus.Logger {

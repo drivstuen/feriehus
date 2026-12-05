@@ -3,25 +3,19 @@ package handler
 import (
 	"encoding/json"
 	"net/http"
-	"os"
 
-	"github.com/Sigdriv/feriehus/model"
+	"github.com/drivstuen/feriehus/model"
 	"github.com/gin-gonic/gin"
 	"github.com/sirupsen/logrus"
 )
 
 var cacheApartments = make(map[string]model.Apartment)
 
-func (srv *Handler) InitApartments() {
-	bytes, err := os.ReadFile("./data/apartments.json")
-	if err != nil {
-		logrus.Fatalf("Failed reading apartments data >> %v", err)
-	}
-
+func (srv *Handler) InitApartments(data []byte) {
 	var apartments []model.Apartment
-	err = json.Unmarshal(bytes, &apartments)
+	err := json.Unmarshal(data, &apartments)
 	if err != nil {
-		logrus.Fatalf("Failed parsing apartments data >> %v", err)
+		logrus.Fatalf("Failed parsing aparments data >> %v", err)
 	}
 
 	for _, apartment := range apartments {

@@ -1,11 +1,11 @@
 package main
 
-import "github.com/Sigdriv/feriehus/handler"
+import "github.com/drivstuen/feriehus/handler"
 
 func main() {
 	srv := handler.CreateHandler()
 
-	srv.InitApartments()
+	srv.InitApartments(apartmentsJSON)
 
-	srv.CreateGinGroup()
+	srv.CreateGinGroup(templateFS)
 }
